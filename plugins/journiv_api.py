@@ -1,13 +1,11 @@
 import json
 
 import aiohttp
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 from typing import Optional, List, Dict
 
 
-def format_title_for_today() -> str:
-    now = datetime.now()
-
+def format_title(now: datetime) -> str:
     day = now.day
     suffix = "th"
     if day % 10 == 1 and day != 11:
@@ -29,16 +27,20 @@ async def upload_journiv_entry(
         prompt_id: Optional[str] = None,
         location: Optional[str] = None,
         weather: Optional[str] = None,
+        entry_date: Optional[date] = None,
 ) -> dict:
     """
     Upload a journaling entry to Journiv.
     """
 
-    if title is None:
-        title = format_title_for_today()
-
     now = datetime.now()
-    now_utc = datetime.now(timezone.utc)
+    if entry_date and entry_date != now.date():
+        # Catching up on an earlier day, so file it in that evening
+        now = datetime.combine(entry_date, time(21, 0))
+    now_utc = now.astimezone(timezone.utc)
+
+    if title is None:
+        title = format_title(now)
 
     payload = {
         "title": title,

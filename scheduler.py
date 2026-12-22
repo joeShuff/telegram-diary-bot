@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Dict
+from typing import Optional
 
 from telegram import Bot
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -54,7 +54,7 @@ def load_reminders() -> dict[int, UserConfig]:
     return user_config.load_all_configs()
 
 
-def save_reminder(user_id: int, time_str: str):
+def save_reminder(user_id: int, time_str: Optional[str]):
     reminders = load_reminders()
     reminders[user_id].reminder_time = time_str
 
@@ -78,6 +78,8 @@ def schedule_reminders(scheduler: AsyncIOScheduler, bot: Bot):
             )
         else:
             print(f"No reminder time for {user_id}")
+            if scheduler.get_job(f"reminder_{user_id}"):
+                scheduler.remove_job(f"reminder_{user_id}")
 
 
 async def send_reminder(bot: Bot, user_id: int):

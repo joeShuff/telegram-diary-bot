@@ -1,6 +1,8 @@
 import inspect
 import json
+from datetime import date
 from pathlib import Path
+from typing import Optional
 
 from telegram import Message, BotCommand
 from telegram.ext import Application
@@ -22,7 +24,12 @@ class BasePlugin:
         """
         raise NotImplementedError()
 
-    def on_entry(self, source_message: Message, transcription_path, voice_note_path, diary_entry: str):
+    async def on_entry(self, source_message: Message, transcription_path, voice_note_path, diary_entry: str,
+                       entry_date: Optional[date] = None):
+        """
+        Called for each new entry. transcription_path and voice_note_path can be None. entry_date is only passed when
+        the entry is for a particular day. Raise if the entry could not be saved.
+        """
         raise NotImplementedError
 
     def save_config(self, user_id: int, data: any):
@@ -74,15 +81,23 @@ def load_plugins(application: Application):
                     print(f"[PluginCore] Disabled plugin: {plugin_id}")
 
 
-async def run_plugins(source_message, transcription_path, voice_note_path, diary_entry):
+async def run_plugins(source_message, transcription_path, voice_note_path, diary_entry,
+                      entry_date: Optional[date] = None) -> bool:
+    """Run every plugin, and return whether they all succeeded."""
     global plugins
+
+    extra = {"entry_date": entry_date} if entry_date else {}
+    succeeded = True
 
     for plugin in plugins:
         try:
             print(f"[PluginCore] Running plugin {plugin.get_id()}")
-            await plugin.on_entry(source_message, transcription_path, voice_note_path, diary_entry)
+            await plugin.on_entry(source_message, transcription_path, voice_note_path, diary_entry, **extra)
         except Exception as e:
             print(f"[PluginCore] Plugin {plugin.get_id()} failed: {e}")
+            succeeded = False
+
+    return succeeded
 
 
 from const import CONFIG_PATH

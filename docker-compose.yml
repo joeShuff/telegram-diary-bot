@@ -6,7 +6,7 @@ services:
     image: denizenn/telegram-diary-bot:latest
     restart: always
     environment:
-      - TELEGRAM_BOT_TOKEN=your-telegram-bot-token
+      - TELEGRAM_TOKEN=your-telegram-bot-token
       - AI_PROVIDER=your-ai-provider # See README
       - AI_MODEL=your-ai-model # See your providers models
       - AI_TEMPERATURE=0.7 # Optional: Default 0.7
@@ -14,5 +14,9 @@ services:
       - OPENAI_API_KEY=openai-api-key # Optional: If using OpenAI
       - TZ=Europe/London # Use to ensure scheduled message is correct
       - ENABLED_PLUGINS=diary_feedback # IDs of plugins to enable
+      # - MQTT_HOST=your-mqtt-host # Optional: evening drafts from Home Assistant, see README
+      # - MQTT_USERNAME=your-mqtt-username
+      # - MQTT_PASSWORD=your-mqtt-password
+      # - NUDGE_USER_ID=your-telegram-user-id
     volumes:
       - /path/to/your/config:/app/config
