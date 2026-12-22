@@ -11,6 +11,7 @@ class FeedbackPlugin(BasePlugin):
     def load(self, application):
         pass
 
-    async def on_entry(self, source_message: Message, transcription_path, voice_note_path, diary_entry: str):
+    async def on_entry(self, source_message: Message, transcription_path, voice_note_path, diary_entry: str,
+                       entry_date=None):
         await source_message.reply_text(f"📔 Your entry:")
         await source_message.reply_text(diary_entry)

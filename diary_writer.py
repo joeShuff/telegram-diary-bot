@@ -6,6 +6,23 @@ import config
 STYLE_DIR = os.getcwd() + "/config/styles"
 
 
+def _ask_model(prompt: str) -> str:
+    model = init_chat_model(model=config.AI_MODEL, model_provider=config.AI_PROVIDER, temperature=config.AI_TEMPERATURE)
+    return model.invoke(prompt).content
+
+
+def generate_draft(facts: list[str], user_id: int) -> str:
+    fact_list = "\n".join(f"- {fact}" for fact in facts)
+    prompt = (
+        f'You are drafting a short first-person diary entry for the user to approve. Instructions from the user about '
+        f'how to write in their style:\n\n{get_user_style(user_id)}\n\n'
+        f'Write two to four short sentences using ONLY the facts below. Leave out dull ones. Calendar items are plans, '
+        f'so do not say how they went. Do not invent events, people or feelings. RESPOND ONLY WITH THE DRAFT.\n\n'
+        f'{fact_list}'
+    )
+    return _ask_model(prompt)
+
+
 def generate_diary_entry(raw_text: str, user_id: int) -> str:
     user_style = get_user_style(user_id)
 
@@ -18,10 +35,7 @@ def generate_diary_entry(raw_text: str, user_id: int) -> str:
         f'{raw_text}'
     )
 
-    model = init_chat_model(model=config.AI_MODEL, model_provider=config.AI_PROVIDER, temperature=config.AI_TEMPERATURE)
-
-    response = model.invoke(prompt)
-    return response.content
+    return _ask_model(prompt)
 
 
 def set_user_style(user_id: int, style: str):

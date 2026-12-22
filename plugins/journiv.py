@@ -1,4 +1,5 @@
 from dataclasses import dataclass, asdict, fields
+from datetime import date
 from typing import Optional, Dict, Any
 
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, Message, BotCommand
@@ -68,12 +69,12 @@ class JournivPlugin(BasePlugin):
     def get_id(self):
         return "journiv"
 
-    async def on_entry(self, source_message: Message, transcription_path, voice_note_path, diary_entry: str):
+    async def on_entry(self, source_message: Message, transcription_path, voice_note_path, diary_entry: str,
+                       entry_date: Optional[date] = None):
         stored_data = self.load_config(source_message.chat.id)
 
         if not stored_data.is_valid():
-            print(f"Skipping journiv for {source_message.chat.id} because no valid config")
-            return
+            raise RuntimeError(f"no valid config for {source_message.chat.id}, run /journivsetup")
 
         await source_message.reply_text("Processing with Journiv plugin…")
 
@@ -84,19 +85,24 @@ class JournivPlugin(BasePlugin):
                 base_url=stored_data.base_url,
                 access_token=access_token,
                 journal_id=stored_data.journal_id,
-                content=diary_entry
+                content=diary_entry,
+                entry_date=entry_date
             )
 
             entry_id = uploaded_entry["id"]
             journal_id = uploaded_entry["journal_id"]
 
-            # Upload voice note
-            await upload_media(
-                base_url=stored_data.base_url,
-                access_token=access_token,
-                file_path=voice_note_path,
-                entry_id=entry_id
-            )
+            # The entry exists by now, so a failed attachment must not look like a failed entry
+            if voice_note_path:
+                try:
+                    await upload_media(
+                        base_url=stored_data.base_url,
+                        access_token=access_token,
+                        file_path=voice_note_path,
+                        entry_id=entry_id
+                    )
+                except Exception as e:
+                    await source_message.reply_text(f"Entry saved, but the voice note didn't upload:\n{e}")
 
             entry_url = f"{stored_data.base_url}/#/entries/{entry_id}/edit?journalId={journal_id}"
             keyboard = [
@@ -112,6 +118,7 @@ class JournivPlugin(BasePlugin):
 
         except Exception as e:
             await source_message.reply_text(f"Upload failed:\n{e}")
+            raise
 
     """
     Setup Functions

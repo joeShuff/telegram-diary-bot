@@ -1,17 +1,18 @@
 import datetime
 import os
 
+import drafts
 from telegram import Update
 from telegram.ext import ContextTypes
 
 from const import AUDIO_DIR
 from diary_writer import set_user_style, get_user_style
-from processes import audio_file_to_diary
+from processes import audio_file_to_diary, text_to_diary
 from scheduler import save_reminder, schedule_reminders
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Hey! Send me a voice note when you're ready.")
+    await update.message.reply_text("Hey! Send me a voice note or a message when you're ready.")
 
 
 async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -31,7 +32,18 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await file.download_to_drive(path)
 
-    await audio_file_to_diary(update.message, path)
+    draft = drafts.take_current(user_id)
+    try:
+        await audio_file_to_diary(update.message, path, draft)
+    except Exception:
+        # Transcription can fail, and the draft shouldn't go with it
+        if draft:
+            drafts.save(user_id, draft)
+        raise
+
+
+async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await text_to_diary(update.message, update.message.text, drafts.take_current(update.effective_user.id))
 
 
 async def setstyle(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -58,21 +70,25 @@ def is_valid_time_format(time_str: str):
 
 async def setreminder(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args:
-        await update.message.reply_text("⏰ Usage: /setreminder HH:MM (24-hour format)")
+        await update.message.reply_text("⏰ Usage: /setreminder HH:MM (24-hour format), or /setreminder off")
         return
 
     time_str = context.args[0]
-    if not is_valid_time_format(time_str):
+    turn_off = time_str.lower() == "off"
+    if not turn_off and not is_valid_time_format(time_str):
         await update.message.reply_text("❌ Invalid time format. Use HH:MM in 24-hour format.")
         return
 
     user_id = update.effective_user.id
-    save_reminder(user_id, time_str)
+    save_reminder(user_id, None if turn_off else time_str)
 
     # Reschedule this user's job
-    schedule_reminders(context.application.job_queue.scheduler, context.bot)
+    schedule_reminders(context.bot_data["scheduler"], context.bot)
 
-    await update.message.reply_text(f"✅ Your daily reminder is set for {time_str}.")
+    if turn_off:
+        await update.message.reply_text("✅ Your daily reminder is off.")
+    else:
+        await update.message.reply_text(f"✅ Your daily reminder is set for {time_str}.")
 
 
 async def getstyle(update: Update, context: ContextTypes.DEFAULT_TYPE):

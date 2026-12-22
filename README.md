@@ -6,6 +6,8 @@ A Telegram bot that helps you keep a voice-based daily diary — transcribed, st
 
 - ⏰ Daily reminders to submit your diary entry
 - 🎤 Send a voice note — it'll be transcribed automatically
+- 💬 Or just type a message, one line is enough for an entry
+- 🌙 Evening drafts from Home Assistant, to approve with one tap
 - ✍️ Bot formats your entry in your personal writing style
 - 🧠 Powered by whatever AI provider you want for stylistic transformation
 - 💾 All voice notes and transcriptions are saved per user
@@ -69,6 +71,12 @@ See table for an explanation of what environment variables are needed/supported 
 | `GOOGLE_API_KEY`  | Your Google API key if using Gemini (via LangChain)                                                                                        | ⚠️ Yes (if using Gemini)             | `AIzaSyD-xxxxxxxxxxxxxxxxx`  |
 | `AI_TEMPERATURE`  | Controls creativity of diary output (0.0 = predictable, 1.0 = creative)                                                                    | ❌ Optional (default: 0.7)            | `0.7`                        |
 | `ENABLED_PLUGINS` | List of plugin IDs to enable for this bot host.                                                                                            | ❌ Optional (default: diary_feedback) | `diary_feedback`             |
+| `MQTT_HOST`       | MQTT broker for [evening drafts](#-evening-drafts-from-home-assistant). Drafts are off unless this and `NUDGE_USER_ID` are set.           | ❌ Optional                           | `192.168.0.10`               |
+| `MQTT_PORT`       | MQTT broker port                                                                                                                           | ❌ Optional (default: 1883)           | `1883`                       |
+| `MQTT_USERNAME`   | MQTT username                                                                                                                              | ❌ Optional                           | `diary-bot`                  |
+| `MQTT_PASSWORD`   | MQTT password                                                                                                                              | ❌ Optional                           | `xxxxxxxx`                   |
+| `MQTT_TOPIC`      | Prefix for the MQTT topics                                                                                                                 | ❌ Optional (default: diary)          | `diary`                      |
+| `NUDGE_USER_ID`   | Telegram user ID that gets the evening drafts                                                                                              | ❌ Optional                           | `123456778`                  |
 
 ## 📁 Project Structure
 
@@ -91,7 +99,7 @@ project-root/
 - `/getstyle` - Returns a users style to confirm your style
 - `/enableai` - Enables the AI processing of diary entries
 - `/disableai` - Disable the AI processing of diary entries
-- `/setreminder <HH:MM>` – Set your daily reminder time (bot's local time)
+- `/setreminder <HH:MM>` – Set your daily reminder time (bot's local time), or `/setreminder off`
 - `/start` – Starter command
 
 ## 🛠 Configuration
@@ -106,6 +114,20 @@ Configuration is a model for each user. This is stored in `config/user_config.js
   }
 }
 ```
+
+## 🌙 Evening drafts from Home Assistant
+Home Assistant picks the moment and sends what it knows about your day over MQTT. The bot writes a short draft from it,
+which you can save, skip, or add to with a message or voice note.
+
+| Topic           | Direction | Payload                                                                               |
+|-----------------|-----------|---------------------------------------------------------------------------------------|
+| `diary/prompt`  | HA → bot  | `{"date": "2026-01-31", "facts": ["Dinner: curry"]}`                                  |
+| `diary/command` | HA → bot  | `{"action": "save", "date": "2026-01-31"}`, or `skip`, or `reply` with a `text` field |
+| `diary/draft`   | bot → HA  | `{"date": "2026-01-31", "text": "..."}` (retained)                                    |
+| `diary/status`  | bot → HA  | `{"date": "2026-01-31", "status": "saved"}`, or `skipped`                             |
+
+The bot sends its own message silently, so Home Assistant can do the notifying and stop once it sees `diary/status`.
+Until noon, a message still counts towards yesterday's draft if you never answered it.
 
 ## 🛠 Plugins
 Currently, the bot comes built with 2 plugins
